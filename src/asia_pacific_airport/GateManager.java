@@ -1,11 +1,8 @@
 /*
  * GateManager.java
- * - Keeps track of the 3 gates: which plane each gate is assigned to,
- *   and whether that plane is docked there.
- * - Monitor object: all methods are synchronized so two planes can never
- *   be given the same gate.
- * - Only the ATC calls into this class (ATC lock -> GateManager lock),
- *   and it never calls back into the ATC, so no deadlock.
+ * Keeps track of the 3 gates - who owns each one and if they're docked yet.
+ * It's a monitor: the arrays are shared by all plane threads (through the
+ * ATC), so every method is synchronized.
  */
 package asia_pacific_airport;
 
@@ -13,15 +10,19 @@ public class GateManager {
 
     public static final int NUM_GATES = 3;
 
-    // plane name assigned to each gate, null = free
-    private final String[] assignedTo = new String[NUM_GATES];
-    // true while the plane is docked at the gate
+    // Deadlock avoidance: only the ATC calls into this class, and this class
+    // never calls back into the ATC. So locks are always taken in the same
+    // order (ATC -> GateManager) and two threads can't end up waiting on each other.
+
+    // shared state, only touched inside synchronized methods
+    private final String[] assignedTo = new String[NUM_GATES];   // null = free
     private final boolean[] docked = new boolean[NUM_GATES];
 
-    // gives the first free gate to the plane, returns gate no. (1-3) or -1 if none
     public synchronized int assignGate(String planeName) {
         for (int i = 0; i < NUM_GATES; i++) {
-            // check and assign in one step (critical section)
+            // critical section - "is it free?" and "take it" must be atomic.
+            // Without the lock two planes could both see the same gate as
+            // null and both take it (check-then-act race condition).
             if (assignedTo[i] == null) {
                 assignedTo[i] = planeName;
                 return i + 1;
@@ -34,13 +35,13 @@ public class GateManager {
         docked[gate - 1] = isDocked;
     }
 
-    // frees the gate when the plane departs
     public synchronized void releaseGate(int gate) {
         assignedTo[gate - 1] = null;
         docked[gate - 1] = false;
     }
 
-    // number of gates with a plane docked
+    // synchronized even though it only reads - otherwise it could read the
+    // array halfway through another thread's update and get a wrong count
     public synchronized int dockedCount() {
         int count = 0;
         for (boolean d : docked) {
@@ -49,7 +50,6 @@ public class GateManager {
         return count;
     }
 
-    // for the sanity check at the end
     public synchronized boolean allEmpty() {
         for (int i = 0; i < NUM_GATES; i++) {
             if (assignedTo[i] != null || docked[i]) return false;

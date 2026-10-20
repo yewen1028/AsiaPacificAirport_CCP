@@ -1,12 +1,8 @@
 /*
  * RefuelTask.java
- * - The refuel truck's job for one plane, started by the plane when it
- *   requests the truck. Prints as "RefuelTruck: ...".
- * - Runs on its own thread so refuelling happens at the same time as
- *   cleaning and the passenger exchange.
- * - Uses the shared RefuelTruck semaphore, so only one plane is refuelled
- *   at a time, others wait in acquire().
- * - acquire() before try, release() in finally, so the permit is never leaked.
+ * The refuel truck doing its job for one plane. Runs on its own thread so
+ * refuelling overlaps with cleaning and the passengers. Uses the shared
+ * RefuelTruck semaphore.
  */
 package asia_pacific_airport;
 
@@ -32,13 +28,16 @@ public class RefuelTask extends Thread {
                 Logger.log("RefuelTruck: Busy with another plane. " + planeName
                         + " is queued for refuelling.");
             }
-            truck.acquire();    // wait for the only truck
+            // only 1 refuel truck exists, so this blocks until whoever has it is done.
+            // It's outside the try on purpose: if we get interrupted while waiting
+            // we never got the permit, so we must NOT release one in finally.
+            truck.acquire();
             try {
                 Logger.log("RefuelTruck: Arrived at Gate-" + gate + ", refuelling " + planeName + ".");
                 Thread.sleep(REFUEL_TIME_MS);
                 Logger.log("RefuelTruck: Finished refuelling " + planeName + ", leaving Gate-" + gate + ".");
             } finally {
-                truck.release();    // always give the truck back
+                truck.release();    // no matter what happens, the truck goes back
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

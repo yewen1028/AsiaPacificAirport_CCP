@@ -1,8 +1,7 @@
 /*
  * Passenger.java
- * - One passenger, either disembarking or boarding a plane.
- * - Each passenger is its own thread and prints its own action.
- * - The plane starts all passenger threads then join()s them all.
+ * One passenger getting on or off a plane. Every passenger is its own Thread,
+ * so they all move at the same time and each one prints its own line.
  */
 package asia_pacific_airport;
 
@@ -16,7 +15,7 @@ public class Passenger extends Thread {
     private final Random rand = new Random();
 
     public Passenger(String name, String planeName, int gate, boolean boarding) {
-        super(name);                    // thread name = passenger name
+        super(name);    // thread name = passenger name, so only this thread "speaks" as them
         this.planeName = planeName;
         this.gate = gate;
         this.boarding = boarding;
@@ -25,7 +24,8 @@ public class Passenger extends Thread {
     @Override
     public void run() {
         try {
-            // time to walk through the jet bridge
+            // random walk time, so they finish in a random order - proves
+            // they're really running concurrently and not one after another
             Thread.sleep(100 + rand.nextInt(400));
             if (boarding) {
                 Logger.log(getName() + ": Boarded " + planeName + " at Gate-" + gate + ".");

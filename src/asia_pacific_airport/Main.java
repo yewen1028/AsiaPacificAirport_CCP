@@ -1,18 +1,7 @@
 /*
- * Main.java (driver)
- * - Creates the shared resources once (Runway, GateManager, RefuelTruck,
- *   ATC, Statistics) and passes the same objects to every plane.
- * - Starts 6 plane threads, then join()s all of them before printing the
- *   sanity check and statistics.
- * - Arrival times are planned + small random jitter (0-200 ms) so the
- *   congestion scenario shows up every run:
- *     Plane-1, Plane-2 : arrive early, dock at Gate-1 and Gate-2
- *     Plane-3          : takes the last ground slot (3/3, airport full)
- *     Plane-4, Plane-5 : arrive while full -> denied -> circling
- *     Plane-6          : fuel shortage -> EMERGENCY, gets the next free
- *                        slot before Plane-4 and Plane-5
- * - Assumptions: max 50 passengers per plane but 3-6 per batch for readable
- *   output, each gate has its own cleaning crew, only 1 refuel truck.
+ * Main.java
+ * Driver class. Makes the shared resources once, starts the 6 plane threads,
+ * join()s them all and then prints the sanity check + statistics.
  */
 package asia_pacific_airport;
 
@@ -23,7 +12,10 @@ public class Main {
     private static final int NUM_PLANES = 6;
     private static final int EMERGENCY_PLANE = 6;
 
-    // planned arrival time of each plane in ms (index 0 = Plane-1)
+    // Planned arrival times + a small random jitter. Pure random gaps didn't
+    // hit the emergency scenario every run, so I staggered them:
+    // P1, P2 dock early -> P3 fills the last slot (3/3) -> P4, P5 get denied
+    // and circle -> P6 arrives with low fuel while it's still full.
     private static final int[] PLANNED_ARRIVAL_MS = {0, 600, 2400, 2800, 3100, 3500};
     private static final int ARRIVAL_JITTER_MS = 200;
 
@@ -31,7 +23,8 @@ public class Main {
         Random rand = new Random();
         long startMs = System.currentTimeMillis();
 
-        // shared resources, one of each
+        // One of each, and every plane gets the SAME objects. If each plane
+        // had its own copy, the locks wouldn't protect anything.
         Runway runway = new Runway();
         GateManager gates = new GateManager();
         RefuelTruck refuelTruck = new RefuelTruck();
@@ -45,7 +38,6 @@ public class Main {
                 + NUM_PLANES + " planes");
         System.out.println("=================================================================");
 
-        // start each plane at its arrival time
         Plane[] planes = new Plane[NUM_PLANES];
         for (int i = 0; i < NUM_PLANES; i++) {
             int id = i + 1;
@@ -59,12 +51,12 @@ public class Main {
             planes[i].start();
         }
 
-        // wait for all planes to finish
+        // join every plane before the report - otherwise the stats and the
+        // gate check would run while planes are still flying around
         for (Plane p : planes) {
             p.join();
         }
 
-        // final report (all plane threads are done here)
         System.out.println("=================================================================");
         System.out.println("  All planes have finished. End-of-simulation report:");
         System.out.println("=================================================================");
