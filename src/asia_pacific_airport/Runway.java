@@ -1,7 +1,7 @@
 /*
  * Runway.java
- * The airport's only runway, used for landing AND takeoff.
- * Mutual exclusion with a ReentrantLock, so only one plane is ever on it.
+ * - only 1 runway, used for both landing and takeoff
+ * - ReentrantLock = only 1 plane on it at a time
  */
 package asia_pacific_airport;
 
@@ -9,19 +9,15 @@ import java.util.concurrent.locks.ReentrantLock;
 
 public class Runway {
 
-    // fair = true so planes get the runway in the order they asked.
-    // Without fairness a plane could keep losing the race and get starved.
+    // fair lock - planes get the runway in order they asked (no starvation)
     private final ReentrantLock lock = new ReentrantLock(true);
 
-    // I used a ReentrantLock instead of synchronized because a plane holds the
-    // runway for its whole landing/takeoff and frees it in a different method.
-    // A synchronized block can't stay locked across two method calls.
+    // ReentrantLock not synchronized - lock and unlock happen in different methods
     public void occupy() {
         lock.lock();
     }
 
-    // must be the same thread that locked it (lock ownership).
-    // Plane always calls this in a finally so the runway can't get stuck locked.
+    // same thread that locked it must unlock (Plane calls this in finally)
     public void vacate() {
         lock.unlock();
     }
