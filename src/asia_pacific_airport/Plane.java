@@ -1,8 +1,9 @@
 /*
  * Plane.java
- * One plane = one thread, doing the full cycle: land -> gate -> services ->
- * takeoff. Uses the ATC monitor and the runway lock, and spawns child threads
- * (refuel, cleaning, passengers) which it join()s before leaving the gate.
+ * - each plane is its own thread (only it prints "Plane-N" lines)
+ * - full cycle: land -> coast -> dock -> services -> undock -> takeoff
+ * - refuel, cleaning and passengers run as separate threads at the same time
+ * - join()s all of them before undocking
  */
 package asia_pacific_airport;
 
@@ -17,7 +18,7 @@ public class Plane extends Thread {
     private static final int CIRCLE_MIN_MS = 1000;
     private static final int CIRCLE_JITTER_MS = 500;
 
-    // assumption: max 50 passengers, but I cap each batch at 3-6 so the output stays readable
+    // max 50 passengers, but only 3-6 per batch so the output is readable
     public static final int MAX_CAPACITY = 50;
     private static final int MIN_BATCH = 3;
     private static final int MAX_BATCH = 6;
@@ -31,7 +32,7 @@ public class Plane extends Thread {
 
     public Plane(int id, boolean emergency, AirTrafficControl atc,
                  RefuelTruck refuelTruck, Statistics stats) {
-        super("Plane-" + id);   // only this thread ever prints "Plane-N: ..." lines
+        super("Plane-" + id);   // thread name shows in the log
         this.id = id;
         this.emergency = emergency;
         this.atc = atc;
@@ -48,14 +49,13 @@ public class Plane extends Thread {
             int gate;
             if (emergency) {
                 Logger.log(me + ": MAYDAY! Fuel shortage. Requesting EMERGENCY Landing.");
-                gate = atc.requestEmergencyLanding(me);   // waits inside the ATC with priority instead of circling
+                gate = atc.requestEmergencyLanding(me);   // gets priority, waits instead of circling
             } else {
                 Logger.log(me + ": Requesting Landing.");
                 gate = atc.requestLanding(me);
                 while (gate < 0) {
                     Logger.log(me + ": Landing denied. Circling the airport before retrying.");
-                    // the "circling" sleep happens outside any lock, so a plane
-                    // in the air isn't holding up the ATC for everyone else
+                    // airport full - circle (sleep outside the lock), then retry
                     Thread.sleep(CIRCLE_MIN_MS + rand.nextInt(CIRCLE_JITTER_MS));
                     Logger.log(me + ": Requesting Landing again.");
                     gate = atc.requestLanding(me);
@@ -71,13 +71,12 @@ public class Plane extends Thread {
                 Thread.sleep(LANDING_TIME_MS);
                 Logger.log(me + ": Landed.");
             } finally {
-                // finally so the runway is ALWAYS unlocked - if it stayed locked
-                // every other plane would be stuck waiting forever
+                // always release runway, even on interrupt
                 atc.releaseRunway(me);
             }
 
             // ---------- 3. coast to gate and dock ----------
-            // runway's already released, coasting doesn't need it - next plane can use it now
+            // runway already freed, next plane can use it while we coast
             Logger.log(me + ": Coasting to Gate-" + gate + ".");
             Thread.sleep(COASTING_TIME_MS);
             Thread.sleep(DOCKING_TIME_MS);
@@ -85,7 +84,7 @@ public class Plane extends Thread {
             atc.planeDocked(me, gate);
 
             // ---------- 4. ground services (concurrent) ----------
-            // start refuel + cleaning first so they overlap with the passenger exchange
+            // refuel + cleaning start first so they overlap with passengers
             Logger.log(me + ": Requesting the refuelling truck.");
             RefuelTask refuel = new RefuelTask(refuelTruck, me, gate);
             CleaningTask cleaning = new CleaningTask(me, gate);
@@ -98,8 +97,7 @@ public class Plane extends Thread {
             for (int i = 0; i < arriving; i++) {
                 off[i] = new Passenger("Passenger-" + id + "-" + (i + 1), me, gate, false);
             }
-            // start them all first, THEN join them all. If I joined inside the
-            // start loop the passengers would just go one at a time.
+            // start all, then join all - so passengers move at the same time
             for (Passenger p : off) p.start();
             for (Passenger p : off) p.join();
             stats.addDisembarked(arriving);
@@ -116,7 +114,7 @@ public class Plane extends Thread {
             stats.addBoarded(departing);
             Logger.log(me + ": All " + departing + " passengers have boarded.");
 
-            // join() here so the plane can't undock until refuel and cleaning are both done
+            // can't undock until refuel + cleaning are done
             Logger.log(me + ": Waiting for refuelling and cleaning to finish.");
             refuel.join();
             cleaning.join();
@@ -128,7 +126,7 @@ public class Plane extends Thread {
             atc.planeUndocked(me, gate);
 
             // ---------- 6. take off ----------
-            // same runway lock as landing - one plane on the runway, landing or taking off
+            // same runway lock as landing - 1 plane on runway at a time
             Logger.log(me + ": Requesting Takeoff.");
             atc.requestRunway(me, "take off");
             try {
@@ -140,8 +138,7 @@ public class Plane extends Thread {
             }
 
             // ---------- 7. depart ----------
-            // gate + ground slot only get freed after takeoff, since the plane
-            // still counts as on the airport grounds until it's in the air
+            // free gate + ground slot only after takeoff (still on grounds till airborne)
             Logger.log(me + ": Departed. Goodbye, Asia Pacific Airport!");
             atc.planeDeparted(me, gate);
             stats.planeServed();
