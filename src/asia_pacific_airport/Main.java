@@ -63,8 +63,15 @@ public class Main {
         System.out.println("  STATISTICS");
         System.out.println(stats.report());
         System.out.println("-----------------------------------------------------------------");
-        System.out.printf("  Total simulation time: %.2fs  |  Sanity check: %s%n",
-                (System.currentTimeMillis() - startMs) / 1000.0, ok ? "PASSED" : "FAILED");
+
+        double totalSec = (System.currentTimeMillis() - startMs) / 1000.0;
+        String result;
+        if (ok) {
+            result = "PASSED";
+        } else {
+            result = "FAILED";
+        }
+        System.out.printf("  Total simulation time: %.2fs  |  Sanity check: %s%n", totalSec, result);
         System.out.println("=================================================================");
     }
 }

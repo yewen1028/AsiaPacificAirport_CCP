@@ -20,8 +20,6 @@ public class Plane extends Thread {
 
     // max 50 passengers, but only 3-6 per batch so the output is readable
     public static final int MAX_CAPACITY = 50;
-    private static final int MIN_BATCH = 3;
-    private static final int MAX_BATCH = 6;
 
     private final int id;
     private final boolean emergency;
@@ -94,26 +92,34 @@ public class Plane extends Thread {
             refuel.start();
             cleaning.start();
 
-            int arriving = MIN_BATCH + rand.nextInt(MAX_BATCH - MIN_BATCH + 1);
+            int arriving = 3 + rand.nextInt(4);     // 3 to 6 passengers
             Logger.log(me + ": Opening doors. " + arriving + " passengers disembarking.");
             Passenger[] off = new Passenger[arriving];
             for (int i = 0; i < arriving; i++) {
                 off[i] = new Passenger("Passenger-" + id + "-" + (i + 1), me, gate, false);
             }
             // start all, then join all - so passengers move at the same time
-            for (Passenger p : off) p.start();
-            for (Passenger p : off) p.join();
+            for (int i = 0; i < arriving; i++) {
+                off[i].start();
+            }
+            for (int i = 0; i < arriving; i++) {
+                off[i].join();
+            }
             stats.addDisembarked(arriving);
             Logger.log(me + ": All " + arriving + " passengers have disembarked.");
 
-            int departing = MIN_BATCH + rand.nextInt(MAX_BATCH - MIN_BATCH + 1);
+            int departing = 3 + rand.nextInt(4);    // 3 to 6 passengers
             Logger.log(me + ": Boarding " + departing + " new passengers.");
             Passenger[] on = new Passenger[departing];
             for (int i = 0; i < departing; i++) {
                 on[i] = new Passenger("Passenger-" + id + "-" + (arriving + i + 1), me, gate, true);
             }
-            for (Passenger p : on) p.start();
-            for (Passenger p : on) p.join();
+            for (int i = 0; i < departing; i++) {
+                on[i].start();
+            }
+            for (int i = 0; i < departing; i++) {
+                on[i].join();
+            }
             stats.addBoarded(departing);
             Logger.log(me + ": All " + departing + " passengers have boarded.");
 

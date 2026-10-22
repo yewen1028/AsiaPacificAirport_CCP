@@ -54,18 +54,20 @@ public class GateManager {
 
     // e.g. "Gate-1: Plane-1 (docked), Gate-2: empty, Gate-3: reserved for Plane-3"
     public synchronized String describe() {
-        StringBuilder sb = new StringBuilder();
+        String text = "";
         for (int i = 0; i < NUM_GATES; i++) {
-            if (i > 0) sb.append(", ");
-            sb.append("Gate-").append(i + 1).append(": ");
+            if (i > 0) {
+                text += ", ";
+            }
+            text += "Gate-" + (i + 1) + ": ";
             if (assignedTo[i] == null) {
-                sb.append("empty");
+                text += "empty";
             } else if (docked[i]) {
-                sb.append(assignedTo[i]).append(" (docked)");
+                text += assignedTo[i] + " (docked)";
             } else {
-                sb.append("reserved for ").append(assignedTo[i]);
+                text += "reserved for " + assignedTo[i];
             }
         }
-        return sb.toString();
+        return text;
     }
 }
