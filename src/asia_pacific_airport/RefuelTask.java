@@ -8,7 +8,7 @@ package asia_pacific_airport;
 
 public class RefuelTask extends Thread {
 
-    private static final int REFUEL_TIME_MS = 1500;
+    private static final int REFUEL_TIME_MS = 3000;
 
     private final RefuelTruck truck;
     private final String planeName;

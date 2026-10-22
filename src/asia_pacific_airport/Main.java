@@ -15,7 +15,7 @@ public class Main {
 
     // gap before each plane arrives (+ a bit of random), so the congested scenario happens every run
     // P1-P3 fill the airport -> P4, P5 denied + circle -> P6 low fuel (emergency)
-    private static final int[] GAP_BEFORE_PLANE_MS = {0, 600, 1700, 300, 200, 300};
+    private static final int[] GAP_BEFORE_PLANE_MS = {0, 600, 1700, 1500, 800, 900};
     private static final int RANDOM_EXTRA_MS = 100;
 
     public static void main(String[] args) throws InterruptedException {

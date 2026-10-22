@@ -26,7 +26,7 @@ public class Passenger extends Thread {
     public void run() {
         try {
             // random walk time - random finish order shows they run concurrently
-            Thread.sleep(100 + rand.nextInt(400));
+            Thread.sleep(300 + rand.nextInt(700));     // 0.3 to 1 second
             if (boarding) {
                 Logger.log(getName() + ": Boarded " + planeName + " at Gate-" + gate + ".");
             } else {

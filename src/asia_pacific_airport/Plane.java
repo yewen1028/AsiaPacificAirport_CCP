@@ -11,11 +11,11 @@ import java.util.Random;
 
 public class Plane extends Thread {
 
-    private static final int LANDING_TIME_MS = 800;
-    private static final int COASTING_TIME_MS = 900;
-    private static final int DOCKING_TIME_MS = 300;
-    private static final int TAKEOFF_TIME_MS = 800;
-    private static final int CIRCLE_MIN_MS = 1000;
+    private static final int LANDING_TIME_MS = 1500;
+    private static final int COASTING_TIME_MS = 1500;
+    private static final int DOCKING_TIME_MS = 500;
+    private static final int TAKEOFF_TIME_MS = 1500;
+    private static final int CIRCLE_MIN_MS = 2000;
     private static final int CIRCLE_JITTER_MS = 500;
 
     // max 50 passengers, but only 3-6 per batch so the output is readable

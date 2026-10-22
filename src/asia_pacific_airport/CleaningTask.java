@@ -8,7 +8,7 @@ package asia_pacific_airport;
 
 public class CleaningTask extends Thread {
 
-    private static final int CLEANING_TIME_MS = 2500;
+    private static final int CLEANING_TIME_MS = 4000;
 
     private final String planeName;
 
