@@ -1,7 +1,8 @@
 /*
  * Main.java
- * Driver class. Makes the shared resources once, starts the 6 plane threads,
- * join()s them all and then prints the sanity check + statistics.
+ * - creates the shared objects (runway, gates, truck, atc, stats) once
+ * - starts 6 plane threads with random arrival gaps
+ * - join()s all planes, then prints sanity check + statistics
  */
 package asia_pacific_airport;
 
@@ -12,10 +13,8 @@ public class Main {
     private static final int NUM_PLANES = 6;
     private static final int EMERGENCY_PLANE = 6;
 
-    // Planned arrival times + a small random jitter. Pure random gaps didn't
-    // hit the emergency scenario every run, so I staggered them:
-    // P1, P2 dock early -> P3 fills the last slot (3/3) -> P4, P5 get denied
-    // and circle -> P6 arrives with low fuel while it's still full.
+    // planned arrival + random jitter, so the congested scenario happens every run
+    // P1-P3 fill the airport -> P4, P5 denied + circle -> P6 low fuel (emergency)
     private static final int[] PLANNED_ARRIVAL_MS = {0, 600, 2400, 2800, 3100, 3500};
     private static final int ARRIVAL_JITTER_MS = 200;
 
@@ -23,8 +22,7 @@ public class Main {
         Random rand = new Random();
         long startMs = System.currentTimeMillis();
 
-        // One of each, and every plane gets the SAME objects. If each plane
-        // had its own copy, the locks wouldn't protect anything.
+        // shared resources - every plane gets the same objects so the locks work
         Runway runway = new Runway();
         GateManager gates = new GateManager();
         RefuelTruck refuelTruck = new RefuelTruck();
@@ -51,8 +49,7 @@ public class Main {
             planes[i].start();
         }
 
-        // join every plane before the report - otherwise the stats and the
-        // gate check would run while planes are still flying around
+        // wait for all planes to leave before the report
         for (Plane p : planes) {
             p.join();
         }
