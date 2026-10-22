@@ -44,6 +44,7 @@ public class Main {
             long arriveAt = PLANNED_ARRIVAL_MS[i] + rand.nextInt(ARRIVAL_JITTER_MS);
             long sleepFor = arriveAt - Logger.now();
             if (sleepFor > 0) {
+                Logger.log("-- Plane-" + id + " expected in " + String.format("%.1f", sleepFor / 1000.0) + "s --");
                 Thread.sleep(sleepFor);
             }
             planes[i].start();

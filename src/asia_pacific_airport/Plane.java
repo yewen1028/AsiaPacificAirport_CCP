@@ -45,6 +45,7 @@ public class Plane extends Thread {
         String me = getName();
         try {
             // ---------- 1. request landing ----------
+            Logger.log(me + ": Entering Asia Pacific Airport airspace.");
             long requestedAt = Logger.now();
             int gate;
             if (emergency) {
@@ -61,8 +62,10 @@ public class Plane extends Thread {
                     gate = atc.requestLanding(me);
                 }
             }
-            stats.recordLandingWait(me, Logger.now() - requestedAt);
-            Logger.log(me + ": Landing permission received. Will use Gate-" + gate + ".");
+            long waited = Logger.now() - requestedAt;
+            stats.recordLandingWait(me, waited);
+            Logger.log(me + ": Landing permission received after " + String.format("%.2f", waited / 1000.0)
+                    + "s. Will use Gate-" + gate + ".");
 
             // ---------- 2. land on runway ----------
             atc.requestRunway(me, "land");
