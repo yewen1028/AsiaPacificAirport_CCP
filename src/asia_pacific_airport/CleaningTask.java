@@ -1,8 +1,8 @@
 /*
  * CleaningTask.java
- * Cleaning crew at a gate. Runs on its own thread alongside refuelling and
- * the passengers. No lock needed - I assumed each gate has its own crew,
- * so there's nothing shared between planes here.
+ * - cleaning + refilling supplies, on its own thread
+ * - runs at the same time as refuelling + passengers
+ * - assumption: each gate has its own crew -> nothing shared, no lock needed
  */
 package asia_pacific_airport;
 
