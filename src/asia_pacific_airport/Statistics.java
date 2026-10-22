@@ -1,8 +1,7 @@
 /*
  * Statistics.java
- * Collects the numbers for the end report (wait times, planes served,
- * passengers). Same idea as the Counter class from the labs - shared by all
- * plane threads, so every method is synchronized.
+ * - collects stats for the end report: max/avg/min wait, planes served, passengers boarded
+ * - shared by all plane threads -> every method synchronized (like the lab Counter)
  */
 package asia_pacific_airport;
 
@@ -11,8 +10,7 @@ import java.util.Map;
 
 public class Statistics {
 
-    // a normal map isn't thread-safe by itself - it's only safe here because
-    // every access goes through a synchronized method
+    // normal map, safe because only used in synchronized methods
     private final Map<String, Long> landingWaits = new LinkedHashMap<>();
     private int planesServed = 0;
     private int passengersBoarded = 0;
@@ -26,8 +24,7 @@ public class Statistics {
         passengersDisembarked += n;
     }
 
-    // += is read, add, write - not atomic. If two planes did this at the same
-    // time without synchronized, one update could get lost (race condition).
+    // += isn't atomic (read, add, write) - without synchronized updates could get lost
     public synchronized void addBoarded(int n) {
         passengersBoarded += n;
     }
@@ -36,8 +33,7 @@ public class Statistics {
         planesServed++;
     }
 
-    // Main only calls this after join()ing every plane, so nothing should be
-    // changing the numbers anymore. Kept it synchronized anyway to be safe.
+    // called after all planes join()ed, synchronized anyway to be safe
     public synchronized String report() {
         long max = Long.MIN_VALUE, min = Long.MAX_VALUE, sum = 0;
         String maxPlane = "-", minPlane = "-";
