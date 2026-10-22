@@ -33,7 +33,7 @@ public class Passenger extends Thread {
                 Logger.log(getName() + ": Disembarked from " + planeName + " at Gate-" + gate + ".");
             }
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            Logger.log(getName() + ": Interrupted.");
         }
     }
 }

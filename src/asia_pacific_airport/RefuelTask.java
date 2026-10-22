@@ -39,7 +39,7 @@ public class RefuelTask extends Thread {
                 truck.release();    // truck always goes back
             }
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            Logger.log("RefuelTruck: Interrupted while serving " + planeName + ".");
         }
     }
 }

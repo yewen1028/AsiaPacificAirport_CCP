@@ -12,6 +12,7 @@ public class GateManager {
     // no deadlock: lock order is always ATC -> GateManager, never the other way
 
     // shared state
+    // gate numbers are 1-3, array index is 0-2 -> always use (gate - 1)
     private final String[] assignedTo = new String[NUM_GATES];   // null = free
     private final boolean[] docked = new boolean[NUM_GATES];
 
@@ -20,10 +21,11 @@ public class GateManager {
             // check + take must be atomic, or 2 planes could get the same gate
             if (assignedTo[i] == null) {
                 assignedTo[i] = planeName;
-                return i + 1;
+                int gateNumber = i + 1;
+                return gateNumber;
             }
         }
-        return -1;
+        return -1;      // never happens: ATC only lets 3 planes in, and there are 3 gates
     }
 
     public synchronized void setDocked(int gate, boolean isDocked) {

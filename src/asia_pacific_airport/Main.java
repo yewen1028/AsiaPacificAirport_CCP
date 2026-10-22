@@ -13,10 +13,10 @@ public class Main {
     private static final int NUM_PLANES = 6;
     private static final int EMERGENCY_PLANE = 6;
 
-    // planned arrival + random jitter, so the congested scenario happens every run
+    // gap before each plane arrives (+ a bit of random), so the congested scenario happens every run
     // P1-P3 fill the airport -> P4, P5 denied + circle -> P6 low fuel (emergency)
-    private static final int[] PLANNED_ARRIVAL_MS = {0, 600, 2400, 2800, 3100, 3500};
-    private static final int ARRIVAL_JITTER_MS = 200;
+    private static final int[] GAP_BEFORE_PLANE_MS = {0, 600, 1700, 300, 200, 300};
+    private static final int RANDOM_EXTRA_MS = 100;
 
     public static void main(String[] args) throws InterruptedException {
         Random rand = new Random();
@@ -41,12 +41,11 @@ public class Main {
             int id = i + 1;
             planes[i] = new Plane(id, id == EMERGENCY_PLANE, atc, refuelTruck, stats);
 
-            long arriveAt = PLANNED_ARRIVAL_MS[i] + rand.nextInt(ARRIVAL_JITTER_MS);
-            long sleepFor = arriveAt - Logger.now();
-            if (sleepFor > 0) {
-                Logger.log("-- Plane-" + id + " expected in " + String.format("%.1f", sleepFor / 1000.0) + "s --");
-                Thread.sleep(sleepFor);
-            }
+            // wait before the next plane arrives
+            int gap = GAP_BEFORE_PLANE_MS[i] + rand.nextInt(RANDOM_EXTRA_MS);
+            Logger.log("-- Plane-" + id + " expected in " + (gap / 1000.0) + "s --");
+            Thread.sleep(gap);
+
             planes[i].start();
         }
 

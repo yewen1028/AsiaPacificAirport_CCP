@@ -12,6 +12,7 @@ import java.util.ArrayList;
 public class AirTrafficControl {
 
     public static final int MAX_PLANES_ON_GROUND = 3;
+    public static final int DENIED = -1;     // returned instead of a gate number
 
     private final GateManager gates;
     private final Runway runway;
@@ -28,7 +29,7 @@ public class AirTrafficControl {
 
     // ---------- landing ----------
 
-    // doesn't block - airport full = denied (-1), plane goes to circle
+    // doesn't block - airport full = DENIED, plane goes to circle
     public synchronized int requestLanding(String plane) {
         // check + take slot in one synchronized method = atomic (no 2 planes grabbing the last slot)
         if (onGround < MAX_PLANES_ON_GROUND && emergencyWaiting == 0) {
@@ -47,7 +48,7 @@ public class AirTrafficControl {
         }
         Logger.log("ATC: Landing Permission DENIED for " + plane + " (" + reason
                 + "). Circle and retry.  " + status());
-        return -1;
+        return DENIED;
     }
 
     // emergency plane waits here instead of circling -> gets the next free slot first

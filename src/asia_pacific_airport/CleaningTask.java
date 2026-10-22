@@ -24,7 +24,7 @@ public class CleaningTask extends Thread {
             Thread.sleep(CLEANING_TIME_MS);
             Logger.log(getName() + ": Finished cleaning " + planeName + ".");
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            Logger.log(getName() + ": Interrupted.");
         }
     }
 }
