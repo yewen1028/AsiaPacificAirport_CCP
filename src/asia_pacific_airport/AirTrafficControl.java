@@ -7,8 +7,7 @@
  */
 package asia_pacific_airport;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.ArrayList;
 
 public class AirTrafficControl {
 
@@ -19,8 +18,8 @@ public class AirTrafficControl {
 
     // shared state - only changed inside synchronized methods
     private int onGround = 0;
-    private int emergenciesHolding = 0;     // > 0 = normal planes get refused
-    private final Set<String> circling = new LinkedHashSet<>();
+    private int emergencyWaiting = 0;     // > 0 = normal planes get refused
+    private final ArrayList<String> circling = new ArrayList<>();
 
     public AirTrafficControl(GateManager gates, Runway runway) {
         this.gates = gates;
@@ -32,14 +31,20 @@ public class AirTrafficControl {
     // doesn't block - airport full = denied (-1), plane goes to circle
     public synchronized int requestLanding(String plane) {
         // check + take slot in one synchronized method = atomic (no 2 planes grabbing the last slot)
-        if (onGround < MAX_PLANES_ON_GROUND && emergenciesHolding == 0) {
+        if (onGround < MAX_PLANES_ON_GROUND && emergencyWaiting == 0) {
             return grantLanding(plane, false);
         }
 
-        circling.add(plane);
-        String reason = (onGround >= MAX_PLANES_ON_GROUND)
-                ? "airport full"
-                : "next free slot is reserved for an EMERGENCY landing";
+        if (!circling.contains(plane)) {
+            circling.add(plane);
+        }
+
+        String reason;
+        if (onGround >= MAX_PLANES_ON_GROUND) {
+            reason = "airport full";
+        } else {
+            reason = "next free slot is reserved for an EMERGENCY landing";
+        }
         Logger.log("ATC: Landing Permission DENIED for " + plane + " (" + reason
                 + "). Circle and retry.  " + status());
         return -1;
@@ -49,7 +54,7 @@ public class AirTrafficControl {
     public synchronized int requestEmergencyLanding(String plane) throws InterruptedException {
         Logger.log("ATC: EMERGENCY declared by " + plane + " (fuel shortage). " + status());
 
-        emergenciesHolding++;
+        emergencyWaiting++;
         try {
             if (onGround >= MAX_PLANES_ON_GROUND) {
                 Logger.log("ATC: " + plane + ", airport is full. You have PRIORITY over "
@@ -62,7 +67,7 @@ public class AirTrafficControl {
             }
         } finally {
             // always reset, or normal planes get blocked forever
-            emergenciesHolding--;
+            emergencyWaiting--;
         }
         return grantLanding(plane, true);
     }
@@ -73,9 +78,13 @@ public class AirTrafficControl {
         onGround++;
         circling.remove(plane);
         int gate = gates.assignGate(plane);
-        String extra = (emergency && !circling.isEmpty())
-                ? " (EMERGENCY PRIORITY, ahead of circling " + circling + ")"
-                : (emergency ? " (EMERGENCY PRIORITY)" : "");
+
+        String extra = "";
+        if (emergency && !circling.isEmpty()) {
+            extra = " (EMERGENCY PRIORITY, ahead of circling " + circling + ")";
+        } else if (emergency) {
+            extra = " (EMERGENCY PRIORITY)";
+        }
         Logger.log("ATC: Landing Permission granted for " + plane + extra
                 + ". Gate-" + gate + " assigned.  " + status());
         return gate;
@@ -120,20 +129,30 @@ public class AirTrafficControl {
 
     // ---------- reporting ----------
 
+    // e.g. [Ground 3/3 | Docked 2/3 | Circling 1 [Plane-4]]
     private String status() {
-        return "[Ground " + onGround + "/" + MAX_PLANES_ON_GROUND
+        String s = "[Ground " + onGround + "/" + MAX_PLANES_ON_GROUND
                 + " | Docked " + gates.dockedCount() + "/" + GateManager.NUM_GATES
-                + " | Circling " + circling.size() + (circling.isEmpty() ? "" : " " + circling)
-                + "]";
+                + " | Circling " + circling.size();
+        if (!circling.isEmpty()) {
+            s = s + " " + circling;
+        }
+        return s + "]";
     }
 
     // end of sim: check all gates empty + nobody left on ground / circling
     public synchronized boolean finalSanityCheck() {
         boolean ok = gates.allEmpty() && onGround == 0 && circling.isEmpty();
         Logger.log("ATC: Sanity check -> " + gates.describe());
+
+        String result;
+        if (ok) {
+            result = "PASSED: all gates are empty.";
+        } else {
+            result = "FAILED!";
+        }
         Logger.log("ATC: Sanity check -> planes on ground = " + onGround
-                + ", circling = " + circling.size() + ".  "
-                + (ok ? "PASSED: all gates are empty." : "FAILED!"));
+                + ", circling = " + circling.size() + ".  " + result);
         return ok;
     }
 }
