@@ -1,7 +1,7 @@
 /*
  * RefuelTruck.java
- * The one refuelling truck for the whole airport.
- * Binary semaphore (1 permit = 1 truck) so only one plane can use it at a time.
+ * - only 1 refuel truck for the whole airport
+ * - binary semaphore (1 permit) = refuels 1 plane at a time
  */
 package asia_pacific_airport;
 
@@ -9,12 +9,10 @@ import java.util.concurrent.Semaphore;
 
 public class RefuelTruck {
 
-    // Only one RefuelTruck object is made (in Main) and every plane gets it,
-    // so they're all fighting over this same permit. Fair = served in order.
+    // shared by all planes, fair = first come first served
     private final Semaphore truck = new Semaphore(1, true);
 
-    // only used to print a "busy" message. The semaphore does the real
-    // control - this check could already be out of date a moment later.
+    // just for the "busy" message, semaphore does the real control
     public boolean isBusy() {
         return truck.availablePermits() == 0;
     }
@@ -24,8 +22,7 @@ public class RefuelTruck {
         truck.acquire();
     }
 
-    // caller has to do this in a finally. If a permit ever leaked, the truck
-    // would be "gone" and every other plane would wait for it forever.
+    // call in finally - a lost permit = truck stuck forever
     public void release() {
         truck.release();
     }
