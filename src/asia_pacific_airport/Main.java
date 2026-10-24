@@ -13,11 +13,6 @@ public class Main {
     private static final int NUM_PLANES = 6;
     private static final int EMERGENCY_PLANE = 6;
 
-    // gap before each plane arrives (+ a bit of random), so the congested scenario happens every run
-    // P1-P3 fill the airport -> P4, P5 denied + circle -> P6 low fuel (emergency)
-    private static final int[] GAP_BEFORE_PLANE_MS = {0, 600, 1700, 1500, 800, 900};
-    private static final int RANDOM_EXTRA_MS = 100;
-
     public static void main(String[] args) throws InterruptedException {
         Random rand = new Random();
         long startMs = System.currentTimeMillis();
@@ -42,7 +37,7 @@ public class Main {
             planes[i] = new Plane(id, id == EMERGENCY_PLANE, atc, refuelTruck, stats);
 
             // wait before the next plane arrives
-            int gap = GAP_BEFORE_PLANE_MS[i] + rand.nextInt(RANDOM_EXTRA_MS);
+            int gap = rand.nextInt(2000);   // new plane every 0-2 seconds
             Logger.log("-- Plane-" + id + " expected in " + (gap / 1000.0) + "s --");
             Thread.sleep(gap);
 
