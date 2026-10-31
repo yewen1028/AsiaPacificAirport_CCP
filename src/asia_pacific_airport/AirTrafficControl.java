@@ -5,7 +5,7 @@ AirTrafficControl.java
 - queue = LinkedList + synchronized + wait()/notifyAll() (no BlockingQueue)
 - max 3 planes on the ground (runway + gates), no waiting area -> DENIED planes circle
 - emergency requests are taken from the queue first, and get the next free slot
- */
+*/
 package asia_pacific_airport;
 
 import java.util.ArrayList;
