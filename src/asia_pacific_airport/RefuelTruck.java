@@ -1,7 +1,7 @@
 /*
- * RefuelTruck.java
- * - only 1 refuel truck for the whole airport
- * - binary semaphore (1 permit) = refuels 1 plane at a time
+RefuelTruck.java
+- only 1 refuel truck for the whole airport
+- binary semaphore (1 permit) = refuels 1 plane at a time
  */
 package asia_pacific_airport;
 
