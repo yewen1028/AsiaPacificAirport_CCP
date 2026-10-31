@@ -1,7 +1,7 @@
 /*
- * Statistics.java
- * - collects stats for the end report: max/avg/min wait, planes served, passengers boarded
- * - shared by all plane threads -> every method synchronized (like the lab Counter)
+Statistics.java
+- collects stats for the end report: max/avg/min wait, planes served, passengers boarded
+- shared by all plane threads -> every method synchronized (like the lab Counter)
  */
 package asia_pacific_airport;
 
