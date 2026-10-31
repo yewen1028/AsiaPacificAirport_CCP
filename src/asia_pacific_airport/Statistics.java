@@ -1,7 +1,8 @@
 /*
 Statistics.java
 - collects stats for the end report: max/avg/min wait, planes served, passengers boarded
-- shared by all plane threads -> every method synchronized (like the lab Counter)
+- shared by ATC thread (waits, planes served) + plane threads (passengers)
+  -> every method synchronized (like the lab Counter)
  */
 package asia_pacific_airport;
 
@@ -35,7 +36,7 @@ public class Statistics {
         planesServed++;
     }
 
-    // called after all planes join()ed, synchronized anyway to be safe
+    // called by ATC thread after all planes join()ed, synchronized anyway to be safe
     public synchronized String report() {
         if (waitTimes.isEmpty()) {
             return "  No planes landed.";

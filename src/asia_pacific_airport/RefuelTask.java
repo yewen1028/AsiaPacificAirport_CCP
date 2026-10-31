@@ -15,7 +15,7 @@ public class RefuelTask extends Thread {
     private final int gate;
 
     public RefuelTask(RefuelTruck truck, String planeName, int gate) {
-        super("RefuelTruck-for-" + planeName);
+        super(planeName + "-Refuel");      // thread name e.g. Plane-1-Refuel
         this.truck = truck;
         this.planeName = planeName;
         this.gate = gate;

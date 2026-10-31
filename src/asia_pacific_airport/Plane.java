@@ -1,6 +1,7 @@
 /*
  * Plane.java
  * - each plane is its own thread (only it prints "Plane-N" lines)
+ * - plane never decides itself: sends a Request to the ATC thread and waits for the reply
  * - full cycle: land -> coast -> dock -> services -> undock -> coast -> takeoff
  * - refuel, cleaning and passengers run as separate threads at the same time
  * - join()s all of them before undocking
@@ -24,16 +25,18 @@ public class Plane extends Thread {
     private final int id;
     private final boolean emergency;
     private final AirTrafficControl atc;
+    private final Runway runway;
     private final RefuelTruck refuelTruck;
     private final Statistics stats;
     private final Random rand = new Random();
 
-    public Plane(int id, boolean emergency, AirTrafficControl atc,
+    public Plane(int id, boolean emergency, AirTrafficControl atc, Runway runway,
                  RefuelTruck refuelTruck, Statistics stats) {
         super("Plane-" + id);   // thread name shows in the log
         this.id = id;
         this.emergency = emergency;
         this.atc = atc;
+        this.runway = runway;
         this.refuelTruck = refuelTruck;
         this.stats = stats;
     }
@@ -44,36 +47,40 @@ public class Plane extends Thread {
         try {
             // ---------- 1. request landing ----------
             Logger.log(me + ": Entering Asia Pacific Airport airspace.");
-            long requestedAt = Logger.now();
-            int gate;
+            long firstAskedAt = Logger.now();
+            Request reply;
             if (emergency) {
                 Logger.log(me + ": MAYDAY! Fuel shortage. Requesting EMERGENCY Landing.");
-                gate = atc.requestEmergencyLanding(me);   // gets priority, waits instead of circling
+                // ATC holds this request until a slot is free -> plane holds in the air meanwhile
+                reply = ask(new Request(Request.Type.EMERGENCY_LANDING, me, -1, firstAskedAt));
             } else {
                 Logger.log(me + ": Requesting Landing.");
-                gate = atc.requestLanding(me);
-                while (gate == AirTrafficControl.DENIED) {
+                reply = ask(new Request(Request.Type.LANDING, me, -1, firstAskedAt));
+                while (!reply.isGranted()) {
                     Logger.log(me + ": Landing denied. Circling the airport before retrying.");
-                    // airport full - circle (sleep outside the lock), then retry
+                    // airport full - circle while holding NO lock, then send a new request
                     Thread.sleep(CIRCLE_MIN_MS + rand.nextInt(CIRCLE_JITTER_MS));
                     Logger.log(me + ": Requesting Landing again.");
-                    gate = atc.requestLanding(me);
+                    reply = ask(new Request(Request.Type.LANDING, me, -1, firstAskedAt));
                 }
             }
-            long waited = Logger.now() - requestedAt;
-            stats.recordLandingWait(me, waited);
-            Logger.log(me + ": Landing permission received after " + String.format("%.2f", waited / 1000.0)
+            int gate = reply.getGate();
+            Logger.log(me + ": Landing permission received after "
+                    + String.format("%.2f", reply.getWaitedMs() / 1000.0)
                     + "s. Will use Gate-" + gate + ".");
 
             // ---------- 2. land on runway ----------
-            atc.requestRunway(me, "land");
+            // plane locks the runway itself - ReentrantLock must be unlocked by the same thread
+            runway.occupy();
             try {
+                ask(new Request(Request.Type.RUNWAY_LAND, me, gate));   // ATC clears us to land
                 Logger.log(me + ": Landing on the runway.");
                 Thread.sleep(LANDING_TIME_MS);
                 Logger.log(me + ": Landed.");
+                ask(new Request(Request.Type.RUNWAY_CLEAR, me, gate));  // tell ATC before unlocking -> output stays in order
             } finally {
                 // always release runway, even on interrupt
-                atc.releaseRunway(me);
+                runway.vacate();
             }
 
             // ---------- 3. coast to gate and dock ----------
@@ -82,7 +89,7 @@ public class Plane extends Thread {
             Thread.sleep(COASTING_TIME_MS);
             Thread.sleep(DOCKING_TIME_MS);
             Logger.log(me + ": Docked at Gate-" + gate + ".");
-            atc.planeDocked(me, gate);
+            ask(new Request(Request.Type.DOCKED, me, gate));
 
             // ---------- 4. ground services (concurrent) ----------
             // refuel + cleaning start first so they overlap with passengers
@@ -96,7 +103,7 @@ public class Plane extends Thread {
             Logger.log(me + ": Opening doors. " + arriving + " passengers disembarking (capacity " + MAX_CAPACITY + ").");
             Passenger[] off = new Passenger[arriving];
             for (int i = 0; i < arriving; i++) {
-                off[i] = new Passenger("Passenger-" + id + "-" + (i + 1), me, gate, false);
+                off[i] = new Passenger(i + 1, me, gate, false);
             }
             // start all, then join all - so passengers move at the same time
             for (int i = 0; i < arriving; i++) {
@@ -112,7 +119,7 @@ public class Plane extends Thread {
             Logger.log(me + ": Boarding " + departing + " new passengers.");
             Passenger[] on = new Passenger[departing];
             for (int i = 0; i < departing; i++) {
-                on[i] = new Passenger("Passenger-" + id + "-" + (arriving + i + 1), me, gate, true);
+                on[i] = new Passenger(arriving + i + 1, me, gate, true);
             }
             for (int i = 0; i < departing; i++) {
                 on[i].start();
@@ -132,7 +139,7 @@ public class Plane extends Thread {
             // ---------- 5. undock ----------
             Thread.sleep(DOCKING_TIME_MS);
             Logger.log(me + ": Undocked from Gate-" + gate + ".");
-            atc.planeUndocked(me, gate);
+            ask(new Request(Request.Type.UNDOCKED, me, gate));
 
             // ---------- 6. coast to runway ----------
             Logger.log(me + ": Coasting from Gate-" + gate + " to the runway.");
@@ -141,23 +148,31 @@ public class Plane extends Thread {
             // ---------- 7. take off ----------
             // same runway lock as landing - 1 plane on runway at a time
             Logger.log(me + ": Requesting Takeoff.");
-            atc.requestRunway(me, "take off");
+            runway.occupy();    // fair lock - waits here if another plane is on the runway
             try {
+                ask(new Request(Request.Type.TAKEOFF, me, gate));
                 Logger.log(me + ": Taking off.");
                 Thread.sleep(TAKEOFF_TIME_MS);
                 Logger.log(me + ": Airborne.");
+                ask(new Request(Request.Type.RUNWAY_CLEAR, me, gate));
             } finally {
-                atc.releaseRunway(me);
+                runway.vacate();
             }
 
             // ---------- 8. depart ----------
             // free gate + ground slot only after takeoff (still on grounds till airborne)
             Logger.log(me + ": Departed. Goodbye, Asia Pacific Airport!");
-            atc.planeDeparted(me, gate);
-            stats.planeServed();
+            ask(new Request(Request.Type.DEPARTED, me, gate));     // ATC frees gate + slot, counts us as served
 
         } catch (InterruptedException e) {
             Logger.log(me + ": Interrupted, aborting.");
         }
+    }
+
+    // send to the ATC queue, then wait() on the request until the ATC thread answers
+    private Request ask(Request r) throws InterruptedException {
+        atc.submit(r);
+        r.waitForReply();
+        return r;
     }
 }

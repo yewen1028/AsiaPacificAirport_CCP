@@ -2,6 +2,7 @@
  * Runway.java
  * - only 1 runway, used for both landing and takeoff
  * - ReentrantLock = only 1 plane on it at a time
+ * - plane thread locks it itself, then asks the ATC thread for clearance
  */
 package asia_pacific_airport;
 

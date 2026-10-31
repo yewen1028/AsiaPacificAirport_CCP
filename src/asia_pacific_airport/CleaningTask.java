@@ -11,20 +11,22 @@ public class CleaningTask extends Thread {
     private static final int CLEANING_TIME_MS = 4000;
 
     private final String planeName;
+    private final String crew;      // name in the message, e.g. CleaningCrew-Gate-2
 
     public CleaningTask(String planeName, int gate) {
-        super("CleaningCrew-Gate-" + gate);
+        super(planeName + "-Cleaning");     // thread name e.g. Plane-1-Cleaning
         this.planeName = planeName;
+        this.crew = "CleaningCrew-Gate-" + gate;
     }
 
     @Override
     public void run() {
         try {
-            Logger.log(getName() + ": Cleaning and restocking supplies on " + planeName + ".");
+            Logger.log(crew + ": Cleaning and restocking supplies on " + planeName + ".");
             Thread.sleep(CLEANING_TIME_MS);
-            Logger.log(getName() + ": Finished cleaning " + planeName + ".");
+            Logger.log(crew + ": Finished cleaning " + planeName + ".");
         } catch (InterruptedException e) {
-            Logger.log(getName() + ": Interrupted.");
+            Logger.log(crew + ": Interrupted.");
         }
     }
 }

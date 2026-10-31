@@ -1,43 +1,139 @@
 /*
 AirTrafficControl.java
-- gives landing permission, assigns gates, clears the runway
-- max 3 planes on the ground (runway + gates), no waiting area
-- monitor: synchronized + wait()/notifyAll()
-- emergency priority done by hand with a counter
+- runs on its own thread "ATC" - only this thread makes decisions + prints "ATC:" lines
+- planes put Request objects in a queue, ATC takes them one by one and replies
+- queue = LinkedList + synchronized + wait()/notifyAll() (no BlockingQueue)
+- max 3 planes on the ground (runway + gates), no waiting area -> DENIED planes circle
+- emergency requests are taken from the queue first, and get the next free slot
  */
 package asia_pacific_airport;
 
 import java.util.ArrayList;
+import java.util.LinkedList;
 
-public class AirTrafficControl {
+public class AirTrafficControl implements Runnable {
 
     public static final int MAX_PLANES_ON_GROUND = 3;
-    public static final int DENIED = -1;     // returned instead of a gate number
 
     private final GateManager gates;
-    private final Runway runway;
+    private final Statistics stats;
 
-    // shared state - only changed inside synchronized methods
+    // request queue - shared by all planes + ATC, only touched inside synchronized (queue)
+    private final LinkedList<Request> queue = new LinkedList<>();
+
+    // ATC state - only the ATC thread reads/writes these (thread confinement),
+    // planes can't touch them, so no race even without a lock
     private int onGround = 0;
-    private int emergencyWaiting = 0;     // > 0 = normal planes get refused
     private final ArrayList<String> circling = new ArrayList<>();
+    private final LinkedList<Request> emergencyHold = new LinkedList<>();   // emergency planes holding for a slot
+    private String onRunway = null;
 
-    public AirTrafficControl(GateManager gates, Runway runway) {
+    public AirTrafficControl(GateManager gates, Statistics stats) {
         this.gates = gates;
-        this.runway = runway;
+        this.stats = stats;
+    }
+
+    // ---------- request queue (called by plane threads / main) ----------
+
+    // just drops the request in the queue - the ATC thread decides, not the caller
+    public void submit(Request r) {
+        synchronized (queue) {
+            queue.add(r);
+            queue.notifyAll();      // wake the ATC thread if it is waiting for work
+        }
+    }
+
+    // ATC thread only - blocks while the queue is empty
+    private Request takeNext() throws InterruptedException {
+        synchronized (queue) {
+            // while not if - re-check after waking up
+            while (queue.isEmpty()) {
+                queue.wait();       // releases the queue lock so planes can still submit
+            }
+            // emergency first - jumps ahead of everything already in the queue
+            for (Request r : queue) {
+                if (r.type == Request.Type.EMERGENCY_LANDING) {
+                    queue.remove(r);
+                    return r;
+                }
+            }
+            return queue.removeFirst();     // otherwise first come first served
+        }
+    }
+
+    // ---------- ATC thread main loop ----------
+
+    @Override
+    public void run() {
+        try {
+            while (true) {
+                Request r = takeNext();
+                // decide outside the queue lock, so planes are never blocked while ATC works
+                if (r.type == Request.Type.SHUTDOWN) {
+                    finalReport();
+                    r.reply(true, -1, 0);
+                    return;     // ATC thread ends
+                }
+                handle(r);
+            }
+        } catch (InterruptedException e) {
+            Logger.log("ATC: Interrupted, shutting down.");
+        }
+    }
+
+    private void handle(Request r) {
+        switch (r.type) {
+            case LANDING:
+                handleLanding(r);
+                break;
+            case EMERGENCY_LANDING:
+                handleEmergency(r);
+                break;
+            case RUNWAY_LAND:
+                onRunway = r.plane;
+                Logger.log("ATC: Runway cleared for " + r.plane + " to land.");
+                r.reply(true, r.gate, 0);
+                break;
+            case TAKEOFF:
+                onRunway = r.plane;
+                Logger.log("ATC: Runway cleared for " + r.plane + " to take off.");
+                r.reply(true, r.gate, 0);
+                break;
+            case RUNWAY_CLEAR:
+                onRunway = null;
+                Logger.log("ATC: Runway is now clear (" + r.plane + " has left it).");
+                r.reply(true, r.gate, 0);
+                break;
+            case DOCKED:
+                gates.setDocked(r.gate, true);
+                Logger.log("ATC: " + r.plane + " confirmed docked at Gate-" + r.gate + ".  " + status());
+                r.reply(true, r.gate, 0);
+                break;
+            case UNDOCKED:
+                gates.setDocked(r.gate, false);
+                Logger.log("ATC: " + r.plane + " has left Gate-" + r.gate + ".  " + status());
+                r.reply(true, r.gate, 0);
+                break;
+            case DEPARTED:
+                handleDeparted(r);
+                break;
+            default:
+                break;
+        }
     }
 
     // ---------- landing ----------
 
-    // doesn't block - airport full = DENIED, plane goes to circle
-    public synchronized int requestLanding(String plane) {
-        // check + take slot in one synchronized method = atomic (no 2 planes grabbing the last slot)
-        if (onGround < MAX_PLANES_ON_GROUND && emergencyWaiting == 0) {
-            return grantLanding(plane, false);
+    // airport full = DENIED, plane circles and sends a new request later
+    private void handleLanding(Request r) {
+        // only the ATC thread changes onGround -> check + take slot can't be split by another plane
+        if (onGround < MAX_PLANES_ON_GROUND && emergencyHold.isEmpty()) {
+            grantLanding(r, false);
+            return;
         }
 
-        if (!circling.contains(plane)) {
-            circling.add(plane);
+        if (!circling.contains(r.plane)) {
+            circling.add(r.plane);
         }
 
         String reason;
@@ -46,39 +142,33 @@ public class AirTrafficControl {
         } else {
             reason = "next free slot is reserved for an EMERGENCY landing";
         }
-        Logger.log("ATC: Landing Permission DENIED for " + plane + " (" + reason
+        Logger.log("ATC: Landing Permission DENIED for " + r.plane + " (" + reason
                 + "). Circle and retry.  " + status());
-        return DENIED;
+        r.reply(false, -1, 0);
     }
 
-    // emergency plane waits here instead of circling -> gets the next free slot first
-    public synchronized int requestEmergencyLanding(String plane) throws InterruptedException {
-        Logger.log("ATC: EMERGENCY declared by " + plane + " (fuel shortage). " + status());
+    // emergency plane is not denied - ATC keeps its request and answers when a slot frees up
+    private void handleEmergency(Request r) {
+        Logger.log("ATC: EMERGENCY declared by " + r.plane + " (fuel shortage). " + status());
 
-        emergencyWaiting++;
-        try {
-            if (onGround >= MAX_PLANES_ON_GROUND) {
-                Logger.log("ATC: " + plane + ", airport is full. You have PRIORITY over "
-                        + circling.size() + " circling plane(s) " + circling
-                        + " and will get the next free slot. Hold.");
-            }
-            // while not if - re-check after waking up
-            while (onGround >= MAX_PLANES_ON_GROUND) {
-                wait();     // releases ATC lock so other planes can still depart
-            }
-        } finally {
-            // always reset, or normal planes get blocked forever
-            emergencyWaiting--;
+        if (onGround < MAX_PLANES_ON_GROUND) {
+            grantLanding(r, true);
+            return;
         }
-        return grantLanding(plane, true);
+        Logger.log("ATC: " + r.plane + ", airport is full. You have PRIORITY over "
+                + circling.size() + " circling plane(s) " + circling
+                + " and will get the next free slot. Hold.");
+        emergencyHold.add(r);   // no reply yet -> plane keeps waiting on its request
     }
 
-    // only called from synchronized methods (lock already held)
     // 3 slots = 3 gates, so a gate is always free here
-    private int grantLanding(String plane, boolean emergency) {
+    private void grantLanding(Request r, boolean emergency) {
         onGround++;
-        circling.remove(plane);
-        int gate = gates.assignGate(plane);
+        circling.remove(r.plane);
+        int gate = gates.assignGate(r.plane);
+
+        long waited = Logger.now() - r.firstAskedAt;
+        stats.recordLandingWait(r.plane, waited);
 
         String extra = "";
         if (emergency && !circling.isEmpty()) {
@@ -86,46 +176,25 @@ public class AirTrafficControl {
         } else if (emergency) {
             extra = " (EMERGENCY PRIORITY)";
         }
-        Logger.log("ATC: Landing Permission granted for " + plane + extra
+        Logger.log("ATC: Landing Permission granted for " + r.plane + extra
                 + ". Gate-" + gate + " assigned.  " + status());
-        return gate;
-    }
-
-    // ---------- runway ----------
-
-    // not synchronized - waiting for runway while holding ATC lock would freeze the ATC
-    public void requestRunway(String plane, String purpose) {
-        runway.occupy();
-        Logger.log("ATC: Runway cleared for " + plane + " to " + purpose + ".");
-    }
-
-    // log before unlock so the output stays in order
-    public void releaseRunway(String plane) {
-        Logger.log("ATC: Runway is now clear (" + plane + " has left it).");
-        runway.vacate();
-    }
-
-    // ---------- gates ----------
-
-    public synchronized void planeDocked(String plane, int gate) {
-        gates.setDocked(gate, true);
-        Logger.log("ATC: " + plane + " confirmed docked at Gate-" + gate + ".  " + status());
-    }
-
-    public synchronized void planeUndocked(String plane, int gate) {
-        gates.setDocked(gate, false);
-        Logger.log("ATC: " + plane + " has left Gate-" + gate + ".  " + status());
+        r.reply(true, gate, waited);    // wakes the plane up
     }
 
     // ---------- departure ----------
 
-    public synchronized void planeDeparted(String plane, int gate) {
-        gates.releaseGate(gate);
+    private void handleDeparted(Request r) {
+        gates.releaseGate(r.gate);
         onGround--;
-        Logger.log("ATC: " + plane + " has departed. Gate-" + gate
+        stats.planeServed();
+        Logger.log("ATC: " + r.plane + " has departed. Gate-" + r.gate
                 + " and one ground slot are free.  " + status());
-        // notifyAll so the waiting emergency plane always wakes up
-        notifyAll();
+        r.reply(true, r.gate, 0);
+
+        // freed slot goes to the holding emergency plane before any circling plane
+        if (!emergencyHold.isEmpty()) {
+            grantLanding(emergencyHold.removeFirst(), true);
+        }
     }
 
     // ---------- reporting ----------
@@ -141,11 +210,16 @@ public class AirTrafficControl {
         return s + "]";
     }
 
-    // end of sim: check all gates empty + nobody left on ground / circling
-    public synchronized boolean finalSanityCheck() {
-        boolean ok = gates.allEmpty() && onGround == 0 && circling.isEmpty();
-        Logger.log("ATC: Sanity check -> " + gates.describe());
+    // runs on the ATC thread after main sends SHUTDOWN (all planes already join()ed)
+    private void finalReport() {
+        System.out.println("=================================================================");
+        Logger.log("ATC: All planes have finished. End-of-simulation report:");
+        System.out.println("=================================================================");
 
+        // sanity check: all gates empty + nobody left on ground / circling / on runway
+        boolean ok = gates.allEmpty() && onGround == 0 && circling.isEmpty()
+                && emergencyHold.isEmpty() && onRunway == null;
+        Logger.log("ATC: Sanity check -> " + gates.describe());
         String result;
         if (ok) {
             result = "PASSED: all gates are empty.";
@@ -154,6 +228,22 @@ public class AirTrafficControl {
         }
         Logger.log("ATC: Sanity check -> planes on ground = " + onGround
                 + ", circling = " + circling.size() + ".  " + result);
-        return ok;
+
+        System.out.println("-----------------------------------------------------------------");
+        Logger.log("ATC: STATISTICS");
+        for (String line : stats.report().split("\n")) {
+            Logger.log("ATC:" + line);     // report lines already start with spaces
+        }
+        System.out.println("-----------------------------------------------------------------");
+
+        String pass;
+        if (ok) {
+            pass = "PASSED";
+        } else {
+            pass = "FAILED";
+        }
+        Logger.log(String.format("ATC: Total simulation time: %.2fs  |  Sanity check: %s",
+                Logger.now() / 1000.0, pass));
+        System.out.println("=================================================================");
     }
 }

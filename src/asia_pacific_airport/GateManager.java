@@ -1,15 +1,13 @@
 /*
 GateManager.java
 - tracks the 3 gates: which plane has it + docked or not
-- shared by all planes (through ATC) -> every method synchronized
+- only the ATC thread changes it, but still synchronized to be safe
  */
 package asia_pacific_airport;
 
 public class GateManager {
 
     public static final int NUM_GATES = 3;
-
-    // no deadlock: lock order is always ATC -> GateManager, never the other way
 
     // shared state
     // gate numbers are 1-3, array index is 0-2 -> always use (gate - 1)
