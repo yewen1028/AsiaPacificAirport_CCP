@@ -1,8 +1,8 @@
 /*
- * Main.java
- * - creates the shared objects (runway, gates, truck, atc, stats) once
- * - starts 6 plane threads with random arrival gaps
- * - join()s all planes, then prints sanity check + statistics
+Main.java
+- creates the shared objects (runway, gates, truck, atc, stats) once
+- starts 6 plane threads with random arrival gaps
+- join()s all planes, then prints sanity check + statistics
  */
 package asia_pacific_airport;
 
