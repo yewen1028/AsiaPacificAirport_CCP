@@ -1,9 +1,9 @@
 /*
- * AirTrafficControl.java
- * - gives landing permission, assigns gates, clears the runway
- * - max 3 planes on the ground (runway + gates), no waiting area
- * - monitor: synchronized + wait()/notifyAll()
- * - emergency priority done by hand with a counter
+AirTrafficControl.java
+- gives landing permission, assigns gates, clears the runway
+- max 3 planes on the ground (runway + gates), no waiting area
+- monitor: synchronized + wait()/notifyAll()
+- emergency priority done by hand with a counter
  */
 package asia_pacific_airport;
 
