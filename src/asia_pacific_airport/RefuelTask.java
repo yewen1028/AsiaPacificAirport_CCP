@@ -1,8 +1,8 @@
 /*
- * RefuelTask.java
- * - refuels one plane, on its own thread
- * - runs at the same time as cleaning + passengers
- * - started when the plane requests the truck, uses the shared semaphore
+RefuelTask.java
+- refuels one plane, on its own thread
+- runs at the same time as cleaning + passengers
+- started when the plane requests the truck, uses the shared semaphore
  */
 package asia_pacific_airport;
 
