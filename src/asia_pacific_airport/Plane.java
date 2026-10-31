@@ -1,10 +1,10 @@
 /*
- * Plane.java
- * - each plane is its own thread (only it prints "Plane-N" lines)
- * - plane never decides itself: sends a Request to the ATC thread and waits for the reply
- * - full cycle: land -> coast -> dock -> services -> undock -> coast -> takeoff
- * - refuel, cleaning and passengers run as separate threads at the same time
- * - join()s all of them before undocking
+ Plane.java
+ - each plane is its own thread (only it prints "Plane-N" lines)
+ - plane never decides itself: sends a Request to the ATC thread and waits for the reply
+ - full cycle: land -> coast -> dock -> services -> undock -> coast -> takeoff
+- refuel, cleaning and passengers run as separate threads at the same time
+ - join()s all of them before undocking
  */
 package asia_pacific_airport;
 
