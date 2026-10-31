@@ -2,7 +2,7 @@
 Statistics.java
 - collects stats for the end report: max/avg/min wait, planes served, passengers boarded
 - shared by ATC thread (waits, planes served) + plane threads (passengers)
-  -> every method synchronized (like the lab Counter)
+-> every method synchronized (like the lab Counter)
  */
 package asia_pacific_airport;
 
