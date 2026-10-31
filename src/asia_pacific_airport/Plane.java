@@ -22,7 +22,6 @@ public class Plane extends Thread {
     // max 50 passengers, but only 3-6 per batch so the output is readable
     public static final int MAX_CAPACITY = 50;
 
-    private final int id;
     private final boolean emergency;
     private final AirTrafficControl atc;
     private final Runway runway;
@@ -33,7 +32,6 @@ public class Plane extends Thread {
     public Plane(int id, boolean emergency, AirTrafficControl atc, Runway runway,
                  RefuelTruck refuelTruck, Statistics stats) {
         super("Plane-" + id);   // thread name shows in the log
-        this.id = id;
         this.emergency = emergency;
         this.atc = atc;
         this.runway = runway;
