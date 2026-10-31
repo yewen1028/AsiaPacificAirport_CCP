@@ -1,8 +1,8 @@
 /*
- * Passenger.java
- * - one passenger boarding or disembarking, each is its own thread
- * - passengers at all 3 gates move at the same time
- * - assumption: terminal has no capacity limit, passengers always ready
+Passenger.java
+- one passenger boarding or disembarking, each is its own thread
+- passengers at all 3 gates move at the same time
+- assumption: terminal has no capacity limit, passengers always ready
  */
 package asia_pacific_airport;
 
