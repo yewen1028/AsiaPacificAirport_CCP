@@ -1,7 +1,7 @@
 /*
- * Logger.java
- * - prints every event with a time stamp
- * - System.out is shared by all threads -> log() is static synchronized
+Logger.java
+- prints every event with a time stamp
+- System.out is shared by all threads -> log() is static synchronized
  */
 package asia_pacific_airport;
 
