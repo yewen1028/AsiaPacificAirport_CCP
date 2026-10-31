@@ -1,7 +1,7 @@
 /*
- * GateManager.java
- * - tracks the 3 gates: which plane has it + docked or not
- * - shared by all planes (through ATC) -> every method synchronized
+GateManager.java
+- tracks the 3 gates: which plane has it + docked or not
+- shared by all planes (through ATC) -> every method synchronized
  */
 package asia_pacific_airport;
 
